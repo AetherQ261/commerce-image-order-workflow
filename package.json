@@ -1,0 +1,23 @@
+{
+  "name": "commerce-image-order-workflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/media_order_service.ts",
+    "start": "tsx src/media_order_service.ts",
+    "demo": "tsx scripts/run_order_story.ts",
+    "test": "node --import tsx --test tests/order_workflow.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "sharp": "^0.35.3",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
