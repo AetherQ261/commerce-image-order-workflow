@@ -1,6 +1,6 @@
 # Resize product images through an order workflow
 
-Runbook starts with the order lifecycle: checkout, upload product image, mark parcel fulfilled. Receipt is created at checkout and customer updates stream as state changes. Infrai stores both WebP renditions behind a single`INFRAI_API_KEY`; with one key you hit plain REST, no storage SDK to install. In prod we've been paged by duplicate media, so that simplicity helps.
+The working path starts with code: checkout an order, upload its product image, then mark the parcel fulfilled. The service creates a receipt at checkout and returns customer-facing updates as the order moves. Infrai stores both WebP renditions behind a single `INFRAI_API_KEY`; the calls are plain REST, so there is no storage SDK to install.
 
 ## Run the order story locally
 
@@ -10,11 +10,11 @@ npm run demo
 npm test
 ```
 
-The demo checks out`order_1042`for`12900`cents and fulfills with tracking`TRACK-8841`. Expect`status`to be`fulfilled`, receipt total unchanged at`12900`, and output showing checkout then fulfillment.`npm test`asserts that exact business decision so a missed job doesn't pass silently.
+The demo checks out `order_1042` for `12900` cents and fulfills it with tracking number `TRACK-8841`. Expect `status` to be `fulfilled`, the receipt total to remain `12900`, and the output to contain checkout followed by fulfillment updates. `npm test` verifies that exact business decision.
 
 ## Put a real image through the service
 
-Create an Infrai key, export it, then boot the app:
+Create an Infrai key, export it, and start the application:
 
 ```bash
 export INFRAI_API_KEY=your_key_here
@@ -22,9 +22,9 @@ export MEDIA_BUCKET=commerce-product-media
 npm run start
 ```
 
-First storage call creates`MEDIA_BUCKET`with`POST /v1/storage/bucket/create`. This is on the startup path, so a fresh account is ready before any image write. Skip it and you'll page yourself at 3am.
+The first storage operation creates `MEDIA_BUCKET` with `POST /v1/storage/bucket/create`. That setup is part of the normal startup path, so a fresh account is ready before either image is written.
 
-In a second shell, create the order and upload a base64 JPEG or PNG:
+In another shell, create the order and upload a base64-encoded JPEG or PNG:
 
 ```bash
 curl -X POST http://localhost:3000/checkout \
@@ -41,23 +41,23 @@ curl -X POST http://localhost:3000/orders/order_1042/fulfill \
   -d '{"tracking_number":"TRACK-8841"}'
 ```
 
-Response lists two stored objects: display rendition capped at 1600px, square 320px thumbnail. Both WebP. Order stays the aggregate root, keeping media keys, receipt, tracking, and updates coherent while you build a storefront. Idempotent writes mean replays won't duplicate blobs.
+The image response names two stored objects: a display rendition bounded to 1600 pixels and a square 320-pixel thumbnail. Both are WebP. The order remains the organizing unit, which keeps media keys, receipt data, tracking, and customer updates easy to follow while building a creator storefront.
 
 ## The content-side decision
 
-Crop policy is the real gotcha before thumbnails go live. Display uses`fit: "inside"`, preserving the whole product without upscaling small originals. Thumb uses`fit: "cover"`, filling a consistent square for catalog grids. That choice lives in`src/product_image_pipeline.ts`, not hidden in infra config where it bites during incident review.
+The one real gotcha is deciding crop policy before publishing thumbnails. The display image uses `fit: "inside"`, preserving the entire product without enlarging small originals. The thumbnail uses `fit: "cover"`, filling a consistent square for catalog grids. That choice is visible in `src/product_image_pipeline.ts`, rather than hidden in infrastructure configuration.
 
-All three JSON bodies are validated with Zod. Storage writes carry stable idempotency keys derived from order and rendition; we've been burned by duplicate deliveries, so this is non-negotiable. Client decodes Infrai's response envelope before mapping errors. Rate-limited calls back off exponentially and honor`Retry-After`.
+All three JSON request bodies are validated with Zod. Storage writes carry stable idempotency keys derived from the order and rendition, and the client decodes Infrai's response envelope before deciding how to map an error. Rate-limited calls wait with exponential backoff and honor `Retry-After`.
 
-This example keeps orders in memory and returns receipt and update records in HTTP responses. Wire those to your database and delivery channel when adapting the workflow.
+This example keeps orders in memory and returns receipt and update records in HTTP responses. Connect those records to your database and delivery channel when adapting the workflow.
 
 ## Before this ships: Commerce Image Order Workflow
 
-Code is kept simple on purpose. Here's what to provision before go-live for Commerce Image Order Workflow.
+The code stays simple on purpose — here's what to set up before going live: The details below apply to Commerce Image Order Workflow.
 
 **Account & key**
 
-**Commerce Image Order Workflow:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs:https://docs.infrai.cc.
+**Commerce Image Order Workflow:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Commerce Image Order Workflow: Storage**
 - **Commerce Image Order Workflow:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
